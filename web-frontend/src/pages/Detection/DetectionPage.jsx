@@ -1,22 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import { subscribeToDetections } from '../../lib/database';
-import { useWarehouse } from '../../context/WarehouseContext'; // Import the warehouse context
+import { useWarehouse } from '../../context/WarehouseContext';
+import { useAuth } from '../../context/AuthContext'; // ← TAMBAH INI
 
 const DetectionPage = () => {
   const [detections, setDetections] = useState([]);
   const { user } = useAuth();
-  const { selectedWarehouseId } = useWarehouse(); // Get the current warehouse ID
+  const { state } = useWarehouse();
+  const selectedWarehouseId = state?.warehouseId || state?.selectedWarehouseId; // sesuaikan dengan context kamu
 
   useEffect(() => {
-    // Safety check: Only subscribe if we have a valid warehouse ID
     if (!selectedWarehouseId) return;
 
-    /**
-     * Subscribe to real-time detection updates from Firestore
-     * filtered by the currently selected warehouse.
-     */
     const unsubscribe = subscribeToDetections(selectedWarehouseId, (data) => {
-      // Sort detections by latest timestamp
       const sortedData = data.sort((a, b) => {
         const timeA = a.timestamp?.seconds || 0;
         const timeB = b.timestamp?.seconds || 0;
@@ -25,9 +21,8 @@ const DetectionPage = () => {
       setDetections(sortedData);
     });
 
-    // Cleanup subscription on component unmount
     return () => unsubscribe();
-  }, [selectedWarehouseId]); // Re-run if the warehouse selection changes
+  }, [selectedWarehouseId]);
 
   return (
     <div className="p-6 max-w-7xl mx-auto">
@@ -63,11 +58,13 @@ const DetectionPage = () => {
         ))}
       </div>
 
-      {/* Empty State */}
       {detections.length === 0 && (
         <div className="flex flex-col items-center justify-center py-20 bg-gray-50 rounded-2xl border-2 border-dashed border-gray-200">
           <p className="text-gray-500 font-medium text-lg">No detection data available.</p>
-          <p className="text-gray-400 text-sm mt-1">Make sure the Python script is pushing data to Firestore for warehouse {selectedWarehouseId}.</p>
+          <p className="text-gray-400 text-sm mt-1">
+            Make sure the Python script is pushing data to Firestore
+            {selectedWarehouseId ? ` for warehouse ${selectedWarehouseId}` : ' (no warehouse selected)'}.
+          </p>
         </div>
       )}
     </div>
